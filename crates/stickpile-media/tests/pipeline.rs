@@ -922,14 +922,16 @@ fn video_variants() {
     assert_eq!(mp4.streams.len(), 1);
     assert_eq!(mp4.streams[0]["codec_name"], "h264");
 
-    // Long video: no GIF, and the sticker is its first 3 s.
+    // Long video: the GIF is all of it, the sticker its first 3 s.
     let ing = ingest(&mp4_fixture(dir.path(), 11), &opts(), &e.tools).unwrap();
     let path = dir.path().join("long.mp4");
     std::fs::write(&path, &ing.original).unwrap();
     let v = generate_variants(&path, &ing.probe, &vopts, &e.tools).unwrap();
     let kinds: Vec<Variant> = v.iter().map(|r| r.variant).collect();
-    assert_eq!(kinds, vec![Variant::TgVideoSticker]);
+    assert_eq!(kinds, vec![Variant::TgVideoSticker, Variant::DiscordGif]);
     assert_eq!(sticker_ms(&v[0].bytes), 3000);
+    let gif_ms: u32 = gif_frames(&v[1].bytes).iter().map(|(_, ms)| ms).sum();
+    assert!((10_900..=11_100).contains(&gif_ms), "{gif_ms} ms");
 }
 
 /// Milliseconds a sticker WebM plays, as its container says.

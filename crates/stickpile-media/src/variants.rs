@@ -21,10 +21,12 @@ const MP4_MAX_SIDE: u32 = 1920;
 /// Frame-rate cap of MP4 renditions of animations (GIF delays go down to 20 ms).
 const MP4_MAX_FPS: u32 = 50;
 const TG_MAX_FPS: u32 = 30;
-/// Videos longer than this get no Discord GIF.
-const SHORT_VIDEO_MS: u64 = 10_000;
 /// Discord GIF attempts: (longest side, fps cap), tried in order until one fits.
 const GIF_LADDER: [(u32, u32); 6] = [(640, 30), (480, 25), (400, 20), (320, 15), (240, 12), (160, 10)];
+/// A video's GIF size is not tried when the last attempt, scaled by pixels
+/// per second, says it would be more than this many times the limit (the
+/// smallest size is always tried).
+const GIF_SKIP_FACTOR: f64 = 2.0;
 /// Bitrate search attempts for the Telegram video sticker.
 const VP9_ATTEMPTS: usize = 6;
 const THUMB_WEBP_QUALITY: f32 = 80.0;
@@ -724,21 +726,45 @@ fn video(original: &Path, probe: &Probe, opts: &VariantOptions, tools: &Tools) -
         out.push(rendition(Variant::Mp4, "video/mp4", dims, read_output(&path)?));
     }
 
-    if duration_ms <= SHORT_VIDEO_MS {
+    // Discord GIF of the whole video, whatever its length: a chat field that
+    // takes no video (the Android keyboard's case) still takes a GIF. A long
+    // video seldom fits at the first sizes, so a size that would clearly
+    // come out too large, going by the last attempt, is not tried; and one
+    // that ffmpeg gives up on (the time limit) does not cost the video its
+    // other renditions: the next, cheaper size is tried.
+    {
         let path = dir.path().join("discord.gif");
+        let rungs = ladder(w, h);
         let mut done = None;
-        for (side, fps_cap) in ladder(w, h) {
+        // (pixels per second, bytes) of the last attempt that was too large.
+        let mut last: Option<(f64, u64)> = None;
+        for (n, &(side, fps_cap)) in rungs.iter().enumerate() {
             let dims = fit_within(w, h, side);
             let fps = src_fps.map_or(f64::from(fps_cap), |f| f.min(f64::from(fps_cap)));
+            let cost = f64::from(dims.0) * f64::from(dims.1) * fps;
+            let hopeless = last.is_some_and(|(c, bytes)| {
+                bytes as f64 * cost / c > opts.discord_gif_max_bytes as f64 * GIF_SKIP_FACTOR
+            });
+            if hopeless && n + 1 < rungs.len() {
+                continue;
+            }
             let mut a = input_args(probe.format, &input, libvpx);
             a.extend(args(&["-map", "0:V:0", "-an", "-sn", "-dn", "-map_metadata", "-1"]));
             a.extend(gif_output(dims, alpha, Some(fps), &path));
-            tools::ffmpeg(tools, dir.path(), a, None)?;
+            match tools::ffmpeg(tools, dir.path(), a, None) {
+                Ok(()) => {}
+                Err(MediaError::Ffmpeg(e)) => {
+                    warn!("discord gif at {side} px failed, trying smaller: {e}");
+                    continue;
+                }
+                Err(e) => return Err(e),
+            }
             let b = read_output(&path)?;
             if b.len() as u64 <= opts.discord_gif_max_bytes {
                 done = Some(rendition(Variant::DiscordGif, "image/gif", dims, b));
                 break;
             }
+            last = Some((cost, b.len() as u64));
         }
         match done {
             Some(r) => out.push(r),

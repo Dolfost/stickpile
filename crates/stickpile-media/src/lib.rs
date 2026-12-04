@@ -236,9 +236,12 @@ pub fn tg_pack_sticker(bytes: &[u8]) -> Result<Option<Vec<u8>>, MediaError> {
 /// - 2: videos: the `tg_video_sticker` variant is made for videos of any
 ///   length (was: up to 10 s) and never runs past 3 s (was: up to a frame
 ///   longer, which Telegram refuses).
+/// - 3: videos: the `discord_gif` variant is made for videos of any length
+///   (was: up to 10 s).
 pub fn variants_version(kind: MediaKind) -> i64 {
     match kind {
-        MediaKind::Still | MediaKind::Video => 2,
+        MediaKind::Still => 2,
+        MediaKind::Video => 3,
         MediaKind::Animation => 1,
     }
 }
