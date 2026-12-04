@@ -9,9 +9,9 @@
 cask "stickpile" do
   arch arm: "arm64", intel: "x86_64"
 
-  version "0.8.9"
-  sha256 arm:   "62312f2ffb0efbcdad6163ffce0a2468cf56763c133f027195895a6983823338",
-         intel: "2c92dcecfdd663d2affec4212928e39745ea3a5ae5dce656f94aa37ec403ae47"
+  version "0.8.10"
+  sha256 arm:   "294cf45b21aa56da85f177571e091cf9b64c674ec72aa5c6437bbd5bbfdea81d",
+         intel: "bc83e50f1335841cd82b1fe4010d584c70290f83f1da49094250cb5ce48bc104"
 
   url "https://github.com/Dolfost/stickpile/releases/download/v#{version}/Stickpile-v#{version}-#{arch}-macos.zip"
   name "stickpile"
