@@ -1,0 +1,1 @@
+No changes in the app. The server now makes a GIF from a video of any length, so the keyboard inserts a long video instead of opening the share screen, and Telegram video stickers from videos longer than 10 seconds (their first 3 seconds). A Telegram export no longer fails with STICKER_VIDEO_LONG.
