@@ -922,13 +922,57 @@ fn video_variants() {
     assert_eq!(mp4.streams.len(), 1);
     assert_eq!(mp4.streams[0]["codec_name"], "h264");
 
-    // Long video: no GIF, no sticker.
+    // Long video: no GIF, and the sticker is its first 3 s.
     let ing = ingest(&mp4_fixture(dir.path(), 11), &opts(), &e.tools).unwrap();
     let path = dir.path().join("long.mp4");
     std::fs::write(&path, &ing.original).unwrap();
-    assert!(generate_variants(&path, &ing.probe, &vopts, &e.tools)
-        .unwrap()
-        .is_empty());
+    let v = generate_variants(&path, &ing.probe, &vopts, &e.tools).unwrap();
+    let kinds: Vec<Variant> = v.iter().map(|r| r.variant).collect();
+    assert_eq!(kinds, vec![Variant::TgVideoSticker]);
+    assert_eq!(sticker_ms(&v[0].bytes), 3000);
+}
+
+/// Milliseconds a sticker WebM plays, as its container says.
+fn sticker_ms(bytes: &[u8]) -> u64 {
+    let p = ffprobe_bytes(bytes, "webm");
+    let secs: f64 = p.format["duration"].as_str().unwrap().parse().unwrap();
+    (secs * 1000.0).round() as u64
+}
+
+/// Telegram refuses a video sticker longer than 3 s (STICKER_VIDEO_LONG).
+/// Cutting by time keeps every frame that starts before 3 s, so the last one
+/// used to end after it: at 3.003 s for 29.97 fps, later still when the
+/// frame rate varies.
+#[test]
+fn video_sticker_never_runs_past_three_seconds() {
+    let e = env();
+    let dir = tempfile::tempdir().unwrap();
+    let vopts = VariantOptions {
+        discord_gif_max_bytes: 10 << 20,
+    };
+    let x264 = ["-c:v", "libx264", "-pix_fmt", "yuv420p"];
+    let ntsc = ["-f", "lavfi", "-i", "testsrc=size=160x120:rate=30000/1001:duration=5"];
+    // Frames 1/25 s apart, then (from 2.5 s on) only every fifth of them.
+    let vfr = [
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=size=160x120:rate=25:duration=5",
+        "-vf",
+        "select='lt(t,2.5)+not(mod(n,5))'",
+        "-fps_mode",
+        "vfr",
+    ];
+    for (name, source) in [("ntsc.mp4", &ntsc[..]), ("vfr.mp4", &vfr[..])] {
+        let upload = make_video(dir.path(), name, &[source, &x264].concat());
+        let ing = ingest(&upload, &opts(), &e.tools).unwrap();
+        let path = dir.path().join(format!("orig-{name}"));
+        std::fs::write(&path, &ing.original).unwrap();
+        let v = generate_variants(&path, &ing.probe, &vopts, &e.tools).unwrap();
+        let sticker = v.iter().find(|r| r.variant == Variant::TgVideoSticker).expect(name);
+        let ms = sticker_ms(&sticker.bytes);
+        assert!((2900..=3000).contains(&ms), "{name}: {ms} ms");
+    }
 }
 
 #[test]

@@ -779,7 +779,7 @@ a sentence about what is wrong and the items concerned:
 | Processing failed (warning) | Generating the variants failed (with the job's error) or never ran; still queued is fine. |
 | Git sync failed (error) | The git pack's last pull or push failed. |
 | Publishing to Telegram failed (error) | The set's newest Telegram export job failed (also before the first successful publish). |
-| Cannot become Telegram stickers (warning) | In a published set: videos longer than 10 s, animations and videos without ffmpeg, and items whose sticker rendition could not be made. Publishing leaves them out. |
+| Cannot become Telegram stickers (warning) | In a published set: animations and videos without ffmpeg, and items whose sticker rendition could not be made. Publishing leaves them out. |
 | Telegram pack out of date (warning or info) | In a published set: items not in the pack yet, items with a new file, stickers of deleted items (warning), or only metadata or order changed since the last successful publish (info). A set larger than one pack (120 stickers) is published as several packs, which are compared together; that it is larger is no problem. |
 | No emoji (warning) | In a published set: items without an emoji; Telegram gets 🙂 for them. |
 | Emoji entries that are not emoji (warning when published, else info) | Words typed into the emoji field; Telegram drops them. |

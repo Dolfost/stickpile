@@ -256,12 +256,6 @@ fn seconds_number(ms: u64) -> String {
     }
 }
 
-/// "3 s" in English: part of problem ids, which must not depend on the
-/// language.
-fn seconds_en(ms: u64) -> String {
-    format!("{} s", seconds_number(ms))
-}
-
 /// "3 s" in the request's language, for display.
 fn seconds(ms: u64) -> String {
     tf("{s} s", &[("s", &seconds_number(ms))])
@@ -345,16 +339,6 @@ impl Builder<'_> {
 fn telegram_skip_reason(it: &ItemFacts, env: &Env) -> Option<(String, String)> {
     let fixed = |en: &'static str| Some((en.to_string(), t(en).to_string()));
     match it.kind {
-        MediaKind::Video if it.duration_ms.is_some_and(|d| d > stickpile_media::SHORT_VIDEO_MS) => Some((
-            format!(
-                "videos longer than {} cannot become stickers",
-                seconds_en(stickpile_media::SHORT_VIDEO_MS)
-            ),
-            tf(
-                "videos longer than {duration} cannot become stickers",
-                &[("duration", &seconds(stickpile_media::SHORT_VIDEO_MS))],
-            ),
-        )),
         MediaKind::Animation | MediaKind::Video if !env.ffmpeg => fixed("animated stickers need ffmpeg on the server"),
         MediaKind::Still if it.variants_done && !it.variants.contains(&Variant::TgSticker) => {
             fixed("no Telegram sticker could be made from it")

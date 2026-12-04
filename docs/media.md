@@ -128,11 +128,12 @@ error. Telegram limits come from `stickpile_api::profiles`.
 | `DiscordGif` | animation | unless the original is a GIF within `discord_gif_max_bytes` | ffmpeg `palettegen` (256 colours, `stats_mode=diff`, transparent slot when the source has alpha) + `paletteuse` (Bayer dither, `diff_mode=rectangle`, alpha threshold 128), infinite loop. Tried at (longest side, fps cap) = (640, 30), (480, 25), (400, 20), (320, 15), (240, 12), (160, 10), never upscaling, until the file fits the limit. |
 | `DiscordGif` | video | duration ≤ 10 s | Same ladder from the video. |
 | `TgVideoSticker` | animation | always | VP9 WebM (libvpx-vp9), longest side exactly 512 (other side even), first 3 s, ≤ 30 fps, no audio, `yuva420p` when the source has alpha. Bitrate search: start at 85 % of 256 KiB × 8 / duration, re-encode with the bitrate scaled by limit/size × 0.85 up to 6 times; skipped with a warning if it never fits 256 KiB. |
-| `TgVideoSticker` | video | duration ≤ 10 s | Same from the first 3 s of the video (`-t 3`, `fps=30` only when the source is faster). |
+| `TgVideoSticker` | video | always | Same from the first 3 s of the video, whatever its length. The frame rate is made constant (`fps=` the source's average rate, at most 30) and the frames are counted (`-frames:v`, as many as fit 3 s), so the file never plays longer than 3 s: cut by time alone (`-t 3`), a 29.97 fps video came out 3.003 s long and one with a variable frame rate longer still, and Telegram refuses those (`STICKER_VIDEO_LONG`). |
 
 `variants_version(kind)` numbers the renditions made for each kind and is
-bumped whenever their encoding changes (2: lossless `TgSticker` for
-stills). The server stores it per media row; on start it queues a
+bumped whenever their encoding changes (stills 2: lossless `TgSticker`;
+videos 2: `TgVideoSticker` for videos longer than 10 s too, and never
+longer than 3 s). The server stores it per media row; on start it queues a
 `Variants` job for every row made by an older version, so stored items
 get the new renditions without a manual step. Clients notice the new size
 in the item summary and download the file again.

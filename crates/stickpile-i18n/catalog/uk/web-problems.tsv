@@ -61,7 +61,6 @@ Near-duplicates are compared picture by picture. “Look alike” comes from the
 {w}×{h} px	{w}×{h} пкс
 {s} s	{s} с
 name	назва
-videos longer than {duration} cannot become stickers	відео, довші за {duration}, не можуть стати стікерами
 animated stickers need ffmpeg on the server	для анімованих стікерів на сервері потрібен ffmpeg
 no Telegram sticker could be made from it	з нього не вдалося зробити стікер Telegram
 cannot be made into a Telegram video sticker (at most 3 s, 512 px, 256 KB)	з нього не можна зробити відеостікер Telegram (щонайбільше 3 с, 512 пкс, 256 КБ)

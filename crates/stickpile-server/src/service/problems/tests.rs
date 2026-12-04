@@ -230,12 +230,13 @@ fn problem_ids_follow_the_content() {
 #[test]
 fn telegram_blockers_of_a_published_set() {
     let mut items: Vec<ItemFacts> = (0..123).map(|n| facts(&format!("i{n:03}"), n)).collect();
-    // A long video is skipped, a 5 s animation is trimmed.
+    // A video without a sticker rendition is skipped; a long video is trimmed
+    // like any other.
     items[0].kind = MediaKind::Video;
-    items[0].duration_ms = Some(15_000);
+    items[0].duration_ms = Some(2_000);
     items[0].variants = vec![Variant::Original, Variant::Thumb];
-    items[1].kind = MediaKind::Animation;
-    items[1].duration_ms = Some(5_000);
+    items[1].kind = MediaKind::Video;
+    items[1].duration_ms = Some(15_000);
     items[1].variants = vec![Variant::Original, Variant::Thumb, Variant::TgVideoSticker];
     let mut f = set(items);
     f.telegram_pack = Some("big_by_bot".into());
@@ -250,10 +251,10 @@ fn telegram_blockers_of_a_published_set() {
         .detail
         .as_deref()
         .unwrap()
-        .contains("longer than 10 s"));
+        .contains("cannot be made into a Telegram video sticker"));
     let trimmed = of_kind(&ps, ProblemKind::TelegramTrimmed);
     assert_eq!(trimmed[0].items[0].item_id, "i001");
-    assert_eq!(trimmed[0].items[0].detail.as_deref(), Some("5 s"));
+    assert_eq!(trimmed[0].items[0].detail.as_deref(), Some("15 s"));
     let outdated = of_kind(&ps, ProblemKind::TelegramOutdated);
     assert!(
         outdated[0].message.contains("122 items not on Telegram yet"),

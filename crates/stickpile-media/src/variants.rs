@@ -21,8 +21,8 @@ const MP4_MAX_SIDE: u32 = 1920;
 /// Frame-rate cap of MP4 renditions of animations (GIF delays go down to 20 ms).
 const MP4_MAX_FPS: u32 = 50;
 const TG_MAX_FPS: u32 = 30;
-/// Videos longer than this get no Discord GIF / Telegram video sticker.
-pub const SHORT_VIDEO_MS: u64 = 10_000;
+/// Videos longer than this get no Discord GIF.
+const SHORT_VIDEO_MS: u64 = 10_000;
 /// Discord GIF attempts: (longest side, fps cap), tried in order until one fits.
 const GIF_LADDER: [(u32, u32); 6] = [(640, 30), (480, 25), (400, 20), (320, 15), (240, 12), (160, 10)];
 /// Bitrate search attempts for the Telegram video sticker.
@@ -550,6 +550,19 @@ fn vp9_kbps(max_bytes: u64, ms: u64) -> u32 {
     ((max_bytes as f64 * 8.0 * 0.85 / secs / 1000.0) as u32).clamp(24, 4000)
 }
 
+/// The constant frame rate of a video's Telegram sticker (the source's, at
+/// most [`TG_MAX_FPS`]; as given to ffmpeg's `fps` filter) and how many
+/// frames at that rate fit `max_ms`.
+fn tg_video_rate(src_fps: Option<f64>, max_ms: u64) -> (String, u64) {
+    let cap = f64::from(TG_MAX_FPS);
+    let fps = src_fps.filter(|f| f.is_finite()).map_or(cap, |f| f.clamp(1.0, cap));
+    // Count with the rate ffmpeg gets, not the unrounded one.
+    let text = format!("{fps:.3}");
+    let fps: f64 = text.parse().unwrap_or(cap);
+    let frames = ((max_ms as f64 / 1000.0 * fps) + 1e-6).floor() as u64;
+    (text, frames.max(1))
+}
+
 /// Encode with decreasing bitrate until the output fits `max_bytes`.
 fn bitrate_search(
     max_bytes: u64,
@@ -694,7 +707,6 @@ fn video(original: &Path, probe: &Probe, opts: &VariantOptions, tools: &Tools) -
     let (w, h) = (v.width.unwrap_or(probe.width), v.height.unwrap_or(probe.height));
     let duration_ms = probe.duration_ms.or_else(|| info.duration_ms()).unwrap_or(0);
     let src_fps = probe.fps.or_else(|| v.fps()).map(f64::from);
-    let short = duration_ms <= SHORT_VIDEO_MS;
     let mut out = Vec::new();
 
     // Browsers play H.264 only as 8-bit 4:2:0.
@@ -712,7 +724,7 @@ fn video(original: &Path, probe: &Probe, opts: &VariantOptions, tools: &Tools) -
         out.push(rendition(Variant::Mp4, "video/mp4", dims, read_output(&path)?));
     }
 
-    if short {
+    if duration_ms <= SHORT_VIDEO_MS {
         let path = dir.path().join("discord.gif");
         let mut done = None;
         for (side, fps_cap) in ladder(w, h) {
@@ -735,19 +747,26 @@ fn video(original: &Path, probe: &Probe, opts: &VariantOptions, tools: &Tools) -
                 opts.discord_gif_max_bytes
             ),
         }
+    }
 
+    // Telegram video sticker: the first 3 s of a video of any length. The
+    // frame rate is made constant and the frames are counted, so the file is
+    // never longer than the limit: cutting by time alone (`-t`) keeps every
+    // frame that starts before it, and the last one may end after it (3.003 s
+    // at 29.97 fps, more with a variable frame rate), which Telegram refuses
+    // with STICKER_VIDEO_LONG.
+    {
         let spec = tg_spec();
         let dims = even_dims(w, h, spec.static_side_px, true);
         let path = dir.path().join("sticker.webm");
+        let (fps, frames) = tg_video_rate(src_fps, spec.video_max_ms);
         let ms = duration_ms.min(spec.video_max_ms);
-        let fps_vf = match src_fps {
-            Some(f) if f <= f64::from(TG_MAX_FPS) => String::new(),
-            _ => format!("fps={TG_MAX_FPS},"),
-        };
+        let fps_vf = format!("fps={fps},");
         let limit = format!("{:.3}", spec.video_max_ms as f64 / 1000.0);
+        let frames = frames.to_string();
         let found = bitrate_search(spec.video_max_bytes, ms, &path, |kbps| {
             let mut a = input_args(probe.format, &input, libvpx);
-            a.extend(args(&["-map", "0:V:0", "-t", &limit]));
+            a.extend(args(&["-map", "0:V:0", "-t", &limit, "-frames:v", &frames]));
             a.extend(vp9_output(dims, alpha, kbps, &fps_vf, &path));
             tools::ffmpeg(tools, dir.path(), a, None)
         })?;

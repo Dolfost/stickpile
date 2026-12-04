@@ -201,7 +201,7 @@ pub fn generate_variants(
     variants::generate(original, probe, opts, tools)
 }
 
-pub use variants::{PACK_THUMBNAIL_PX, SHORT_VIDEO_MS};
+pub use variants::PACK_THUMBNAIL_PX;
 
 /// A Telegram sticker set thumbnail from a decoded still (e.g. the cover
 /// item's grid thumbnail through [`decode_frame`]): exactly
@@ -233,10 +233,13 @@ pub fn tg_pack_sticker(bytes: &[u8]) -> Result<Option<Vec<u8>>, MediaError> {
 /// - 1: the first renditions.
 /// - 2: stills: the `tg_sticker` variant is lossless WebP (was lossy, at most
 ///   512 KB; packs now re-encode with [`tg_pack_sticker`]).
+/// - 2: videos: the `tg_video_sticker` variant is made for videos of any
+///   length (was: up to 10 s) and never runs past 3 s (was: up to a frame
+///   longer, which Telegram refuses).
 pub fn variants_version(kind: MediaKind) -> i64 {
     match kind {
-        MediaKind::Still => 2,
-        MediaKind::Animation | MediaKind::Video => 1,
+        MediaKind::Still | MediaKind::Video => 2,
+        MediaKind::Animation => 1,
     }
 }
 
