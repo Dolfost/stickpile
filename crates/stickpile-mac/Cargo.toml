@@ -27,7 +27,7 @@ stickpile-core.workspace = true
 stickpile-quick.workspace = true
 stickpile-i18n.workspace = true
 stickpile-desktop = { path = "../stickpile-desktop", default-features = false }
-uniffi = "0.32"
+uniffi = "0.33"
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
