@@ -23,7 +23,7 @@ serde_json.workspace = true
 time.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-rpassword = "7"
+rpassword = "8"
 unicode-width = "0.2"
 
 [dev-dependencies]
